@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Formasi CASN 2026 — CPNS &amp; PPPK</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <h1>Formasi CASN 2026</h1>
+      <p class="sub">Data resmi CPNS &amp; PPPK dari portal SSCASN BKN. Sumber: <span>api-rekrutmen.bkn.go.id</span></p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="filters" aria-label="Filter formasi">
+      <div class="field field-search">
+        <label for="q">Cari</label>
+        <input type="search" id="q" placeholder="Jabatan, instansi, atau lokasi…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="pengadaan">Jenis Pengadaan</label>
+        <select id="pengadaan"><option value="">Semua</option></select>
+      </div>
+      <div class="field">
+        <label for="instansi">Instansi</label>
+        <select id="instansi"><option value="">Semua</option></select>
+      </div>
+      <div class="field">
+        <label for="pendidikan">Jenjang Pendidikan</label>
+        <select id="pendidikan"><option value="">Semua</option></select>
+      </div>
+      <div class="field field-toggle">
+        <label class="switch">
+          <input type="checkbox" id="tlm">
+          <span>Khusus D3 Teknologi Laboratorium Medis</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <p class="counter" id="counter">Memuat data…</p>
+      <button id="csv" class="btn" type="button" disabled>Unduh CSV Hasil Filter</button>
+    </section>
+
+    <div id="table-wrap" class="table-wrap">
+      <table id="table">
+        <thead>
+          <tr>
+            <th>Instansi</th>
+            <th>Jabatan</th>
+            <th>Pendidikan</th>
+            <th>Lokasi</th>
+            <th class="num sortable" data-sort="jumlah" aria-sort="none">Kebutuhan</th>
+            <th class="num">Gaji</th>
+            <th class="num">Usia</th>
+            <th>Info</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="more-wrap">
+      <button id="more" class="btn btn-ghost" type="button" hidden>Muat lebih banyak</button>
+    </div>
+  </main>
+
+  <footer class="site-footer wrap">
+    <p>Bukan layanan resmi BKN. Selalu verifikasi di <a href="https://sscasn.bkn.go.id/daftar-formasi/" target="_blank" rel="noopener">sscasn.bkn.go.id</a>.</p>
+  </footer>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="modal-close" data-close aria-label="Tutup">&times;</button>
+      <h2 id="modal-title"></h2>
+      <p class="modal-sub" id="modal-sub"></p>
+      <div class="modal-body" id="modal-body">Memuat…</div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
