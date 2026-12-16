@@ -7,10 +7,29 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="site-header">
+  <header class="site-hero">
     <div class="wrap">
+      <p class="hero-eyebrow">Portal Informasi Formasi</p>
       <h1>Formasi CASN 2026</h1>
-      <p class="sub">Data resmi CPNS &amp; PPPK dari portal SSCASN BKN. Sumber: <span>api-rekrutmen.bkn.go.id</span></p>
+      <p class="hero-sub">Data CPNS &amp; PPPK dari portal resmi SSCASN BKN (<span>api-rekrutmen.bkn.go.id</span>). Klik kartu ringkasan untuk memfilter cepat.</p>
+      <div class="kpis" role="group" aria-label="Ringkasan cepat">
+        <button class="kpi" type="button" data-kpi="total">
+          <span class="kpi-num" id="kpi-total">–</span>
+          <span class="kpi-label">Total Formasi</span>
+        </button>
+        <button class="kpi" type="button" data-kpi="cpns">
+          <span class="kpi-num" id="kpi-cpns">–</span>
+          <span class="kpi-label">CPNS</span>
+        </button>
+        <button class="kpi" type="button" data-kpi="pppk">
+          <span class="kpi-num" id="kpi-pppk">–</span>
+          <span class="kpi-label">PPPK</span>
+        </button>
+        <button class="kpi kpi-tlm" type="button" data-kpi="tlm">
+          <span class="kpi-num" id="kpi-tlm">–</span>
+          <span class="kpi-label">Khusus D3 TLM</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -32,6 +51,11 @@
         <label for="pendidikan">Jenjang Pendidikan</label>
         <select id="pendidikan"><option value="">Semua</option></select>
       </div>
+      <div class="field">
+        <label for="lokasi">Lokasi Penempatan</label>
+        <input type="search" id="lokasi" list="lokasi-list" placeholder="Kota / unit kerja…" autocomplete="off">
+        <datalist id="lokasi-list"></datalist>
+      </div>
       <div class="field field-toggle">
         <label class="switch">
           <input type="checkbox" id="tlm">
@@ -39,6 +63,27 @@
         </label>
       </div>
     </section>
+
+    <details class="dash" id="dash" open>
+      <summary>Analitik Formasi <span class="dash-note">(mengikuti filter aktif)</span></summary>
+      <div class="dash-grid">
+        <section class="dash-card">
+          <h2>Top 10 Instansi</h2>
+          <p class="dash-sub">Berdasarkan total kebutuhan</p>
+          <div id="chart-instansi" class="bars"></div>
+        </section>
+        <section class="dash-card">
+          <h2>Jenjang Pendidikan</h2>
+          <p class="dash-sub">Jumlah formasi per jenjang</p>
+          <div id="chart-jenjang" class="bars"></div>
+        </section>
+        <section class="dash-card">
+          <h2>Komposisi Pengadaan</h2>
+          <p class="dash-sub">Jumlah formasi per jenis pengadaan</p>
+          <div id="chart-pengadaan" class="bars"></div>
+        </section>
+      </div>
+    </details>
 
     <section class="toolbar">
       <p class="counter" id="counter">Memuat data…</p>
@@ -52,7 +97,7 @@
             <th>Instansi</th>
             <th>Jabatan</th>
             <th>Pendidikan</th>
-            <th>Lokasi</th>
+            <th>Lokasi Penempatan</th>
             <th class="num sortable" data-sort="jumlah" aria-sort="none">Kebutuhan</th>
             <th class="num">Gaji</th>
             <th class="num">Usia</th>
@@ -66,6 +111,34 @@
     <div class="more-wrap">
       <button id="more" class="btn btn-ghost" type="button" hidden>Muat lebih banyak</button>
     </div>
+
+    <section class="alur-section" aria-label="Alur seleksi CASN">
+      <header>
+        <h2>Alur Seleksi CASN 2026</h2>
+        <p>Alur umum di bawah ini adalah gambaran proses seleksi nasional. Rincian tahapan, jadwal, dan materi tiap instansi mengikuti pengumuman resmi masing-masing instansi.</p>
+      </header>
+      <div class="alur-grid">
+        <article class="alur-card">
+          <h3>CPNS</h3>
+          <ol class="steps">
+            <li><strong>Seleksi Administrasi</strong><span>Verifikasi berkas dan persyaratan sesuai pengumuman instansi.</span></li>
+            <li><strong>SKD — Tes Kompetensi Dasar</strong><span>Berbasis komputer (CAT): TWK, TIU, dan TKP.</span></li>
+            <li><strong>SKB — Seleksi Kompetensi Bidang</strong><span>Teknis/manajerial sesuai jabatan, wawancara, dan/atau tes tambahan (kesehatan/jasmani bila disyaratkan).</span></li>
+            <li><strong>Pengumuman &amp; Integrasi</strong><span>Hasil akhir, masa sanggah, lalu penetapan NIP.</span></li>
+          </ol>
+        </article>
+        <article class="alur-card">
+          <h3>PPPK</h3>
+          <ol class="steps">
+            <li><strong>Seleksi Administrasi</strong><span>Verifikasi berkas dan persyaratan sesuai pengumuman instansi.</span></li>
+            <li><strong>Seleksi Kompetensi</strong><span>Kompetensi teknis, manajerial, dan sosial kultural berbasis komputer.</span></li>
+            <li><strong>Wawancara</strong><span>Wawancara berbasis komputer bersama panel instansi.</span></li>
+            <li><strong>Pengumuman &amp; Integrasi</strong><span>Hasil akhir, masa sanggah, lalu penetapan perjanjian kerja.</span></li>
+          </ol>
+        </article>
+      </div>
+      <p class="alur-note">Selalu verifikasi jadwal dan ketentuan di <a href="https://sscasn.bkn.go.id/daftar-formasi/" target="_blank" rel="noopener">sscasn.bkn.go.id</a> dan pengumuman instansi tujuan.</p>
+    </section>
   </main>
 
   <footer class="site-footer wrap">

@@ -9,16 +9,40 @@ const el = {
   pengadaan: document.getElementById("pengadaan"),
   instansi: document.getElementById("instansi"),
   pendidikan: document.getElementById("pendidikan"),
+  lokasi: document.getElementById("lokasi"),
+  lokasiList: document.getElementById("lokasi-list"),
   tlm: document.getElementById("tlm"),
   counter: document.getElementById("counter"),
   csv: document.getElementById("csv"),
   tbody: document.getElementById("tbody"),
   more: document.getElementById("more"),
   table: document.getElementById("table"),
+  kpiTotal: document.getElementById("kpi-total"),
+  kpiCpns: document.getElementById("kpi-cpns"),
+  kpiPppk: document.getElementById("kpi-pppk"),
+  kpiTlm: document.getElementById("kpi-tlm"),
+  chartInstansi: document.getElementById("chart-instansi"),
+  chartJenjang: document.getElementById("chart-jenjang"),
+  chartPengadaan: document.getElementById("chart-pengadaan"),
   modal: document.getElementById("modal"),
   modalTitle: document.getElementById("modal-title"),
   modalSub: document.getElementById("modal-sub"),
   modalBody: document.getElementById("modal-body"),
+};
+
+const ALUR = {
+  CPNS: [
+    ["Seleksi Administrasi", "Verifikasi berkas dan persyaratan sesuai pengumuman instansi."],
+    ["SKD — Tes Kompetensi Dasar", "Berbasis komputer (CAT): TWK, TIU, dan TKP."],
+    ["SKB — Seleksi Kompetensi Bidang", "Teknis/manajerial sesuai jabatan, wawancara, dan/atau tes tambahan (kesehatan/jasmani bila disyaratkan)."],
+    ["Pengumuman & Integrasi", "Hasil akhir, masa sanggah, lalu penetapan NIP."],
+  ],
+  PPPK: [
+    ["Seleksi Administrasi", "Verifikasi berkas dan persyaratan sesuai pengumuman instansi."],
+    ["Seleksi Kompetensi", "Kompetensi teknis, manajerial, dan sosial kultural berbasis komputer."],
+    ["Wawancara", "Wawancara berbasis komputer bersama panel instansi."],
+    ["Pengumuman & Integrasi", "Hasil akhir, masa sanggah, lalu penetapan perjanjian kerja."],
+  ],
 };
 
 let DATA = [];
@@ -27,8 +51,10 @@ const shardCache = {};
 let sortDir = 0;
 let shown = PAGE;
 let filtered = [];
+let pppkOnly = false;
 
 const norm = (s) => (s || "").toString().toLowerCase();
+const lastSeg = (s) => (s || "").split("|").pop().trim();
 
 function option(label) {
   const o = document.createElement("option");
@@ -38,9 +64,19 @@ function option(label) {
 }
 
 function jenjangOf(pendidikan) {
-  const first = (pendidikan || "").split("|")[0].trim();
-  const m = first.match(/^(S-?3|S-?2|S-?1|D-?IV|D-?4|D-?III|D-?3|D-?II|D-?2|D-?1|SLTA|SMA|SMK)/i);
-  return m ? m[1].toUpperCase() : first || "-";
+  const first = (pendidikan || "").split("|")[0].trim().toUpperCase();
+  if (!first) return "";
+  if (/^S-?3\b/.test(first)) return "S-3";
+  if (/^S-?2\b/.test(first)) return "S-2";
+  if (/^S-?1\b/.test(first)) return "S-1";
+  if (/^D-?(IV|4)\b/.test(first)) return "D-IV";
+  if (/^D-?(III|3)\b/.test(first)) return "D-III";
+  if (/^D-?(II|2)\b/.test(first)) return "D-II";
+  if (/^D-?(I|1)\b/.test(first)) return "D-I";
+  if (/^(SLTA|SMA|SMK|SUPM)\b/.test(first)) return "SLTA";
+  if (/PROFESI/.test(first)) return "Profesi";
+  if (/SPESIALIS|DOKTER/.test(first)) return "Spesialis";
+  return "Lainnya";
 }
 
 function rupiahShort(v) {
@@ -50,22 +86,29 @@ function rupiahShort(v) {
 }
 
 function initOptions() {
-  const peng = new Set(), inst = new Set(), jenjang = new Set();
+  const peng = new Set(), inst = new Set(), jenjang = new Set(), lok = new Set();
   for (const r of DATA) {
     if (r.pengadaan) peng.add(r.pengadaan);
     if (r.instansi) inst.add(r.instansi);
     const j = jenjangOf(r.pendidikan);
     if (j && j !== "-") jenjang.add(j);
+    const l = lastSeg(r.lokasi);
+    if (l) lok.add(l);
   }
   [...peng].sort().forEach((v) => el.pengadaan.appendChild(option(v)));
   [...inst].sort((a, b) => a.localeCompare(b, "id")).forEach((v) => el.instansi.appendChild(option(v)));
-  const order = ["SLTA", "SMA", "SMK", "D-1", "D-2", "D-3", "D-4", "D-III", "D-IV", "S-1", "S-2", "S-3"];
+  const order = ["SLTA", "D-I", "D-II", "D-III", "D-IV", "S-1", "S-2", "S-3", "Profesi", "Spesialis", "Lainnya"];
   [...jenjang]
     .sort((a, b) => {
       const ia = order.indexOf(a), ib = order.indexOf(b);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
     })
     .forEach((v) => el.pendidikan.appendChild(option(v)));
+  [...lok].sort((a, b) => a.localeCompare(b, "id")).slice(0, 2000).forEach((v) => {
+    const o = document.createElement("option");
+    o.value = v;
+    el.lokasiList.appendChild(o);
+  });
 }
 
 function applyFilter() {
@@ -73,13 +116,16 @@ function applyFilter() {
   const peng = el.pengadaan.value;
   const inst = el.instansi.value;
   const jenjang = el.pendidikan.value;
+  const lok = norm(el.lokasi.value).trim();
   const onlyTlm = el.tlm.checked;
 
   filtered = DATA.filter((r) => {
+    if (pppkOnly && !norm(r.pengadaan).startsWith("pppk")) return false;
     if (peng && r.pengadaan !== peng) return false;
     if (inst && r.instansi !== inst) return false;
     if (onlyTlm && !r.cocok_tlm) return false;
     if (jenjang && jenjangOf(r.pendidikan) !== jenjang) return false;
+    if (lok && !norm(r.lokasi).includes(lok)) return false;
     if (q) {
       const hay = norm(r.jabatan) + " " + norm(r.instansi) + " " + norm(r.lokasi);
       if (!hay.includes(q)) return false;
@@ -93,6 +139,7 @@ function applyFilter() {
 
   shown = PAGE;
   render();
+  renderDashboard();
 }
 
 function infoBadges(r) {
@@ -144,8 +191,7 @@ function render() {
     mkCell(tr, "Instansi").textContent = r.instansi || "-";
     mkCell(tr, "Jabatan").textContent = r.jabatan || "-";
     mkCell(tr, "Pendidikan", "pend").textContent = r.pendidikan || "-";
-    const lokTxt = (r.lokasi || "-").split("|").pop().trim() || (r.lokasi || "-");
-    mkCell(tr, "Lokasi", "lok").textContent = lokTxt;
+    mkCell(tr, "Lokasi Penempatan", "lok").textContent = lastSeg(r.lokasi) || "-";
     mkCell(tr, "Kebutuhan", "num").textContent = r.jumlah != null && r.jumlah !== "" ? String(r.jumlah) : "-";
     const g = (r.gaji_min || r.gaji_max) ? rupiahShort(r.gaji_min) + "–" + rupiahShort(r.gaji_max) : "-";
     mkCell(tr, "Gaji", "num").textContent = g;
@@ -156,6 +202,74 @@ function render() {
   }
   el.tbody.appendChild(frag);
   el.more.hidden = filtered.length <= shown;
+}
+
+function kpi(key) {
+  const rows = DATA;
+  if (key === "total") return rows.length;
+  if (key === "cpns") return rows.filter((r) => r.pengadaan === "CPNS").length;
+  if (key === "pppk") return rows.filter((r) => norm(r.pengadaan).startsWith("pppk")).length;
+  if (key === "tlm") return rows.filter((r) => r.cocok_tlm).length;
+  return 0;
+}
+
+function renderKpis() {
+  const f = (n) => n.toLocaleString("id-ID");
+  el.kpiTotal.textContent = f(kpi("total"));
+  el.kpiCpns.textContent = f(kpi("cpns"));
+  el.kpiPppk.textContent = f(kpi("pppk"));
+  el.kpiTlm.textContent = f(kpi("tlm"));
+}
+
+function aggregate(rows, keyFn) {
+  const map = new Map();
+  for (const r of rows) {
+    const k = keyFn(r);
+    if (!k || k === "-") continue;
+    map.set(k, (map.get(k) || 0) + 1);
+  }
+  return [...map.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+function drawBars(container, entries, limit) {
+  container.innerHTML = "";
+  const list = limit ? entries.slice(0, limit) : entries;
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.className = "bars-empty";
+    p.textContent = "Tidak ada data.";
+    container.appendChild(p);
+    return;
+  }
+  const max = Math.max(...list.map((e) => e[1]), 1);
+  for (const [label, val] of list) {
+    const row = document.createElement("div");
+    row.className = "bar-row";
+    const name = document.createElement("span");
+    name.className = "bar-name";
+    name.textContent = label;
+    name.title = label;
+    const track = document.createElement("span");
+    track.className = "bar-track";
+    const fill = document.createElement("span");
+    fill.className = "bar-fill";
+    fill.style.width = (val / max) * 100 + "%";
+    track.appendChild(fill);
+    const num = document.createElement("span");
+    num.className = "bar-val";
+    num.textContent = val.toLocaleString("id-ID");
+    row.append(name, track, num);
+    container.appendChild(row);
+  }
+}
+
+function renderDashboard() {
+  const topInst = aggregate(filtered, (r) => r.instansi).slice(0, 10);
+  const byJenjang = aggregate(filtered, (r) => jenjangOf(r.pendidikan));
+  const byPeng = aggregate(filtered, (r) => r.pengadaan);
+  drawBars(el.chartInstansi, topInst);
+  drawBars(el.chartJenjang, byJenjang);
+  drawBars(el.chartPengadaan, byPeng);
 }
 
 const CSV_COLS = [
@@ -190,11 +304,82 @@ function loadShard(sid) {
   return shardCache[sid];
 }
 
+function section(title) {
+  const h = document.createElement("h3");
+  h.textContent = title;
+  return h;
+}
+
+function renderLokasi(body, lokasi) {
+  body.appendChild(section("Lokasi Penempatan"));
+  const segs = (lokasi || "").split("|").map((s) => s.trim()).filter(Boolean);
+  const box = document.createElement("div");
+  box.className = "lokasi-box";
+  if (!segs.length) {
+    box.textContent = "-";
+  } else {
+    segs.forEach((s, i) => {
+      const span = document.createElement("span");
+      span.className = i === segs.length - 1 ? "lokasi-final" : "lokasi-up";
+      span.textContent = s;
+      box.appendChild(span);
+      if (i < segs.length - 1) {
+        const sep = document.createElement("span");
+        sep.className = "lokasi-sep";
+        sep.textContent = "›";
+        box.appendChild(sep);
+      }
+    });
+  }
+  body.appendChild(box);
+}
+
+function renderSyarat(body, text) {
+  body.appendChild(section("Persyaratan"));
+  const items = String(text || "").split(/\n|(?:^|\s)- /).map((s) => s.trim()).filter(Boolean);
+  if (!items.length) {
+    const p = document.createElement("p");
+    p.textContent = "-";
+    body.appendChild(p);
+    return;
+  }
+  const ul = document.createElement("ul");
+  ul.className = "syarat-list";
+  for (const it of items) {
+    const li = document.createElement("li");
+    li.textContent = it;
+    ul.appendChild(li);
+  }
+  body.appendChild(ul);
+}
+
+function renderAlur(body, pengadaan) {
+  body.appendChild(section("Alur Seleksi"));
+  const isPppk = norm(pengadaan).startsWith("pppk");
+  const steps = isPppk ? ALUR.PPPK : ALUR.CPNS;
+  const ol = document.createElement("ol");
+  ol.className = "alur-steps";
+  for (const [title, desc] of steps) {
+    const li = document.createElement("li");
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    const span = document.createElement("span");
+    span.textContent = desc;
+    li.append(strong, span);
+    ol.appendChild(li);
+  }
+  body.appendChild(ol);
+  const note = document.createElement("p");
+  note.className = "alur-note-inline";
+  note.textContent = "Alur umum. Rincian tahapan & jadwal mengikuti pengumuman resmi instansi.";
+  body.appendChild(note);
+}
+
 async function openModal(idx) {
   const r = DATA[idx];
   if (!r) return;
   el.modalTitle.textContent = r.jabatan || "Detail Formasi";
-  el.modalSub.textContent = [r.instansi, r.lokasi].filter(Boolean).join(" · ");
+  el.modalSub.textContent = [r.instansi, lastSeg(r.lokasi)].filter(Boolean).join(" · ");
   el.modalBody.textContent = "Memuat…";
   el.modal.hidden = false;
 
@@ -207,33 +392,77 @@ async function openModal(idx) {
     ? rupiah.format(Number(d.gaji_min || 0)) + " – " + rupiah.format(Number(d.gaji_max || 0))
     : "-";
 
-  el.modalBody.innerHTML = "";
-  const g = document.createElement("p");
-  g.className = "gaji";
-  g.textContent = "Estimasi penghasilan: " + gaji;
-  el.modalBody.appendChild(g);
-  const addSection = (title, text) => {
-    const h = document.createElement("h3");
-    h.textContent = title;
-    const p = document.createElement("div");
-    p.textContent = text || "-";
-    el.modalBody.append(h, p);
-  };
-  addSection("Deskripsi Pekerjaan", d.jobdesc);
-  addSection("Persyaratan", d.persyaratan);
+  const body = el.modalBody;
+  body.innerHTML = "";
+
+  const grid = document.createElement("div");
+  grid.className = "modal-facts";
+  const facts = [
+    ["Pengadaan", r.pengadaan || "-"],
+    ["Jenis Formasi", r.jenis_formasi || "-"],
+    ["Kebutuhan", r.jumlah != null && r.jumlah !== "" ? String(r.jumlah) : "-"],
+    ["Usia", (r.usia_min || "-") + "–" + (r.usia_max || "-")],
+    ["Gaji", gaji],
+    ["Butuh STR", String(r.butuh_str) === "1" ? "Ya" : "Tidak"],
+  ];
+  for (const [k, v] of facts) {
+    const f = document.createElement("div");
+    f.className = "fact";
+    const kk = document.createElement("span");
+    kk.className = "fact-k";
+    kk.textContent = k;
+    const vv = document.createElement("span");
+    vv.className = "fact-v";
+    vv.textContent = v;
+    f.append(kk, vv);
+    grid.appendChild(f);
+  }
+  body.appendChild(grid);
+
+  renderLokasi(body, r.lokasi);
+
+  body.appendChild(section("Deskripsi Pekerjaan"));
+  const desc = document.createElement("p");
+  desc.className = "desc-text";
+  desc.textContent = d.jobdesc || "-";
+  body.appendChild(desc);
+
+  renderSyarat(body, d.persyaratan);
+  renderAlur(body, r.pengadaan);
 }
 
 function closeModal() { el.modal.hidden = true; }
 
+function resetFilters() {
+  el.q.value = "";
+  el.pengadaan.value = "";
+  el.instansi.value = "";
+  el.pendidikan.value = "";
+  el.lokasi.value = "";
+  el.tlm.checked = false;
+}
+
 function wire() {
   let t;
   el.q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(applyFilter, 150); });
-  el.pengadaan.addEventListener("change", applyFilter);
+  el.lokasi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(applyFilter, 150); });
+  el.pengadaan.addEventListener("change", () => { pppkOnly = false; applyFilter(); });
   el.instansi.addEventListener("change", applyFilter);
   el.pendidikan.addEventListener("change", applyFilter);
   el.tlm.addEventListener("change", applyFilter);
   el.csv.addEventListener("click", downloadCsv);
   el.more.addEventListener("click", () => { shown += PAGE; render(); });
+
+  document.querySelectorAll(".kpi").forEach((card) => {
+    card.addEventListener("click", () => {
+      const key = card.dataset.kpi;
+      pppkOnly = key === "pppk";
+      resetFilters();
+      if (key === "cpns") el.pengadaan.value = "CPNS";
+      else if (key === "tlm") el.tlm.checked = true;
+      applyFilter();
+    });
+  });
 
   el.table.querySelector('th[data-sort="jumlah"]').addEventListener("click", (e) => {
     sortDir = sortDir === 1 ? -1 : 1;
@@ -278,6 +507,7 @@ async function boot() {
   }
   initOptions();
   wire();
+  renderKpis();
   applyFilter();
 }
 
