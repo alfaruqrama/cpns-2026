@@ -25,9 +25,13 @@
           <span class="kpi-num" id="kpi-pppk">–</span>
           <span class="kpi-label">PPPK</span>
         </button>
-        <button class="kpi kpi-tlm" type="button" data-kpi="tlm">
-          <span class="kpi-num" id="kpi-tlm">–</span>
+        <button class="kpi kpi-tlm" type="button" data-kpi="tlm3">
+          <span class="kpi-num" id="kpi-tlm3">–</span>
           <span class="kpi-label">Khusus D3 TLM</span>
+        </button>
+        <button class="kpi kpi-tlm" type="button" data-kpi="tlm4">
+          <span class="kpi-num" id="kpi-tlm4">–</span>
+          <span class="kpi-label">Khusus D4 TLM</span>
         </button>
       </div>
     </div>
@@ -57,10 +61,14 @@
         <datalist id="lokasi-list"></datalist>
       </div>
       <div class="field field-toggle">
-        <label class="switch">
-          <input type="checkbox" id="tlm">
-          <span>Khusus D3 Teknologi Laboratorium Medis</span>
-        </label>
+        <label for="tlm">Khusus TLM</label>
+        <select id="tlm">
+          <option value="">Semua formasi</option>
+          <option value="d3">D3 Teknologi Laboratorium Medis</option>
+          <option value="d4">D4 Teknologi Laboratorium Medis</option>
+          <option value="d34">D3 + D4 TLM</option>
+          <option value="semua_jurusan">D3 Semua Jurusan</option>
+        </select>
       </div>
     </section>
 
@@ -82,6 +90,11 @@
           <p class="dash-sub">Jumlah formasi per jenis pengadaan</p>
           <div id="chart-pengadaan" class="bars"></div>
         </section>
+        <section class="dash-card">
+          <h2>Distribusi Keketatan</h2>
+          <p class="dash-sub">Estimasi (proxy) sebaran tingkat keketatan</p>
+          <div id="chart-ketat" class="bars"></div>
+        </section>
       </div>
     </details>
 
@@ -99,6 +112,7 @@
             <th>Pendidikan</th>
             <th>Lokasi Penempatan</th>
             <th class="num sortable" data-sort="jumlah" aria-sort="none">Kebutuhan</th>
+            <th class="num sortable" data-sort="ketat" aria-sort="none">Keketatan</th>
             <th class="num">Gaji</th>
             <th class="num">Usia</th>
             <th>Info</th>

@@ -50,7 +50,7 @@ body {
 
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: .75rem;
 }
 .kpi {
@@ -141,7 +141,7 @@ input[type="search"]:focus, select:focus {
 .dash-note { font-weight: 400; font-size: .8rem; color: var(--muted); }
 .dash-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 1rem;
   padding: 0 1.1rem 1.1rem;
 }
@@ -260,6 +260,28 @@ td.lok { color: var(--muted); max-width: 260px; }
 
 .empty { padding: 2.5rem 1rem; text-align: center; color: var(--muted); }
 .more-wrap { text-align: center; margin-top: 1rem; }
+
+.ketat {
+  display: inline-block;
+  font-size: .74rem;
+  font-weight: 700;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ketat-score { font-weight: 800; font-variant-numeric: tabular-nums; }
+.ketat-tinggi { background: #fde8e8; color: #b42318; }
+.ketat-sedang { background: var(--amber-soft); color: var(--amber); }
+.ketat-rendah { background: var(--green-soft); color: var(--green); }
+.ketat-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: .8rem .9rem;
+}
+.ketat-box.ketat-tinggi, .ketat-box.ketat-sedang, .ketat-box.ketat-rendah { background: #fbfcfe; }
+.ketat-head { display: flex; align-items: baseline; justify-content: space-between; }
+.ketat-big { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ketat-note { margin: .45rem 0 0; font-size: .78rem; color: var(--muted); }
 
 /* ---------- Alur section ---------- */
 .alur-section { margin-top: 2.25rem; }

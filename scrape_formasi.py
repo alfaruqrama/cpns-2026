@@ -56,8 +56,17 @@ def fetch(url):
 
 def cocok_tlm(pendidikan):
     tokens = {t.strip().upper() for t in (pendidikan or "").split("|")}
-    if "D-III TEKNOLOGI LABORATORIUM MEDIS" in tokens:
-        return "exact"
+    has_d3 = "D-III TEKNOLOGI LABORATORIUM MEDIS" in tokens
+    has_d4 = any(
+        t.startswith("D-IV ") and "LABORATORIUM MED" in t and "TEKNOLOGI LABORATORIUM MEDIS" in t
+        for t in tokens
+    )
+    if has_d3 and has_d4:
+        return "exact_d34"
+    if has_d4:
+        return "exact_d4"
+    if has_d3:
+        return "exact_d3"
     if "D-III SEMUA JURUSAN" in tokens:
         return "semua_jurusan"
     return ""
@@ -186,11 +195,12 @@ def main():
         wb = Workbook()
         write_sheet(wb.active, all_rows)
         wb.active.title = "Semua_Formasi"
-        write_sheet(wb.create_sheet("Khusus_D3_TLM"), khusus)
+        write_sheet(wb.create_sheet("Khusus_TLM"), khusus)
         wb.save(OUT)
         print(f"Semua_Formasi: {len(all_rows)} baris")
-        print(f"Khusus_D3_TLM: {len(khusus)} baris "
-              f"(exact={sum(cocok_tlm(r['nama_pendidikan'])=='exact' for r in khusus)}, "
+        print(f"Khusus_TLM: {len(khusus)} baris "
+              f"(D3={sum(cocok_tlm(r['nama_pendidikan']) in ('exact_d3','exact_d34') for r in khusus)}, "
+              f"D4={sum(cocok_tlm(r['nama_pendidikan']) in ('exact_d4','exact_d34') for r in khusus)}, "
               f"semua_jurusan={sum(cocok_tlm(r['nama_pendidikan'])=='semua_jurusan' for r in khusus)})")
         print(f"Tersimpan: {OUT}")
 

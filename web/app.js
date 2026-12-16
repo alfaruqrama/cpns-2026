@@ -20,10 +20,12 @@ const el = {
   kpiTotal: document.getElementById("kpi-total"),
   kpiCpns: document.getElementById("kpi-cpns"),
   kpiPppk: document.getElementById("kpi-pppk"),
-  kpiTlm: document.getElementById("kpi-tlm"),
+  kpiTlm3: document.getElementById("kpi-tlm3"),
+  kpiTlm4: document.getElementById("kpi-tlm4"),
   chartInstansi: document.getElementById("chart-instansi"),
   chartJenjang: document.getElementById("chart-jenjang"),
   chartPengadaan: document.getElementById("chart-pengadaan"),
+  chartKetat: document.getElementById("chart-ketat"),
   modal: document.getElementById("modal"),
   modalTitle: document.getElementById("modal-title"),
   modalSub: document.getElementById("modal-sub"),
@@ -49,6 +51,7 @@ let DATA = [];
 let META = {};
 const shardCache = {};
 let sortDir = 0;
+let sortKey = "jumlah";
 let shown = PAGE;
 let filtered = [];
 let pppkOnly = false;
@@ -85,6 +88,41 @@ function rupiahShort(v) {
   return Number.isFinite(n) && n > 0 ? "Rp" + (n / 1e6).toFixed(1) + " jt" : "-";
 }
 
+function jurusanCount(pendidikan) {
+  const tokens = (pendidikan || "").split("|").map((s) => s.trim()).filter(Boolean);
+  if (tokens.some((t) => /SEMUA JURUSAN/i.test(t))) return 12;
+  return tokens.length || 1;
+}
+
+const JENIS_WEIGHT = {
+  "UMUM": 15,
+  "LULUSAN TERBAIK": 10,
+  "PUTRA/PUTRI PAPUA": 8,
+  "PENYANDANG DISABILITAS": 5,
+};
+
+// Estimasi keketatan 0-100 (proxy): kuota 50% + cakupan jurusan 35% + jenis formasi 15%.
+// Bukan jumlah pendaftar aktual (tidak dipublikasikan BKN).
+function keketatan(r) {
+  const jumlah = Math.max(1, Number(r.jumlah) || 1);
+  const kuota = 50 / (1 + 0.35 * (jumlah - 1));
+  const jurusan = Math.min(35, 4 * jurusanCount(r.pendidikan));
+  const jenis = JENIS_WEIGHT[r.jenis_formasi] != null ? JENIS_WEIGHT[r.jenis_formasi] : 8;
+  return Math.round(kuota + jurusan + jenis);
+}
+
+function ketatLabel(score) {
+  if (score >= 70) return "Tinggi";
+  if (score >= 45) return "Sedang";
+  return "Rendah";
+}
+
+function ketatClass(score) {
+  if (score >= 70) return "ketat-tinggi";
+  if (score >= 45) return "ketat-sedang";
+  return "ketat-rendah";
+}
+
 function initOptions() {
   const peng = new Set(), inst = new Set(), jenjang = new Set(), lok = new Set();
   for (const r of DATA) {
@@ -111,19 +149,28 @@ function initOptions() {
   });
 }
 
+function tlmMatch(mode, cocok) {
+  if (!mode) return true;
+  if (mode === "d3") return cocok === "exact_d3" || cocok === "exact_d34";
+  if (mode === "d4") return cocok === "exact_d4" || cocok === "exact_d34";
+  if (mode === "d34") return cocok === "exact_d3" || cocok === "exact_d4" || cocok === "exact_d34";
+  if (mode === "semua_jurusan") return cocok === "semua_jurusan";
+  return true;
+}
+
 function applyFilter() {
   const q = norm(el.q.value).trim();
   const peng = el.pengadaan.value;
   const inst = el.instansi.value;
   const jenjang = el.pendidikan.value;
   const lok = norm(el.lokasi.value).trim();
-  const onlyTlm = el.tlm.checked;
+  const tlmMode = el.tlm.value;
 
   filtered = DATA.filter((r) => {
     if (pppkOnly && !norm(r.pengadaan).startsWith("pppk")) return false;
     if (peng && r.pengadaan !== peng) return false;
     if (inst && r.instansi !== inst) return false;
-    if (onlyTlm && !r.cocok_tlm) return false;
+    if (!tlmMatch(tlmMode, r.cocok_tlm)) return false;
     if (jenjang && jenjangOf(r.pendidikan) !== jenjang) return false;
     if (lok && !norm(r.lokasi).includes(lok)) return false;
     if (q) {
@@ -134,7 +181,8 @@ function applyFilter() {
   });
 
   if (sortDir) {
-    filtered.sort((a, b) => ((Number(a.jumlah) || 0) - (Number(b.jumlah) || 0)) * sortDir);
+    const get = sortKey === "ketat" ? keketatan : (r) => Number(r.jumlah) || 0;
+    filtered.sort((a, b) => (get(a) - get(b)) * sortDir);
   }
 
   shown = PAGE;
@@ -144,7 +192,9 @@ function applyFilter() {
 
 function infoBadges(r) {
   const parts = [];
-  if (r.cocok_tlm === "exact") parts.push('<span class="badge badge-exact">Tepat D3 TLM</span>');
+  if (r.cocok_tlm === "exact_d3") parts.push('<span class="badge badge-exact">Tepat D3 TLM</span>');
+  if (r.cocok_tlm === "exact_d4") parts.push('<span class="badge badge-exact">Tepat D4 TLM</span>');
+  if (r.cocok_tlm === "exact_d34") parts.push('<span class="badge badge-exact">Tepat D3+D4 TLM</span>');
   if (r.cocok_tlm === "semua_jurusan") parts.push('<span class="badge badge-semua">Semua Jurusan</span>');
   if (String(r.butuh_str) === "1") parts.push('<span class="badge badge-str">Butuh STR</span>');
   if (String(r.disabilitas) === "1") parts.push('<span class="badge badge-dif">Disabilitas</span>');
@@ -171,7 +221,7 @@ function render() {
   if (filtered.length === 0) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 8;
+    td.colSpan = 9;
     td.className = "empty";
     td.textContent = "Tidak ada formasi yang cocok dengan filter.";
     tr.appendChild(td);
@@ -193,6 +243,10 @@ function render() {
     mkCell(tr, "Pendidikan", "pend").textContent = r.pendidikan || "-";
     mkCell(tr, "Lokasi Penempatan", "lok").textContent = lastSeg(r.lokasi) || "-";
     mkCell(tr, "Kebutuhan", "num").textContent = r.jumlah != null && r.jumlah !== "" ? String(r.jumlah) : "-";
+    const score = keketatan(r);
+    const ketatCell = mkCell(tr, "Keketatan", "num");
+    ketatCell.innerHTML = '<span class="ketat ' + ketatClass(score) + '">' + ketatLabel(score) +
+      ' <span class="ketat-score">' + score + '</span></span>';
     const g = (r.gaji_min || r.gaji_max) ? rupiahShort(r.gaji_min) + "–" + rupiahShort(r.gaji_max) : "-";
     mkCell(tr, "Gaji", "num").textContent = g;
     mkCell(tr, "Usia", "num").textContent = (r.usia_min || "-") + "–" + (r.usia_max || "-");
@@ -209,7 +263,8 @@ function kpi(key) {
   if (key === "total") return rows.length;
   if (key === "cpns") return rows.filter((r) => r.pengadaan === "CPNS").length;
   if (key === "pppk") return rows.filter((r) => norm(r.pengadaan).startsWith("pppk")).length;
-  if (key === "tlm") return rows.filter((r) => r.cocok_tlm).length;
+  if (key === "tlm3") return rows.filter((r) => tlmMatch("d3", r.cocok_tlm)).length;
+  if (key === "tlm4") return rows.filter((r) => tlmMatch("d4", r.cocok_tlm)).length;
   return 0;
 }
 
@@ -218,7 +273,8 @@ function renderKpis() {
   el.kpiTotal.textContent = f(kpi("total"));
   el.kpiCpns.textContent = f(kpi("cpns"));
   el.kpiPppk.textContent = f(kpi("pppk"));
-  el.kpiTlm.textContent = f(kpi("tlm"));
+  el.kpiTlm3.textContent = f(kpi("tlm3"));
+  el.kpiTlm4.textContent = f(kpi("tlm4"));
 }
 
 function aggregate(rows, keyFn) {
@@ -267,9 +323,12 @@ function renderDashboard() {
   const topInst = aggregate(filtered, (r) => r.instansi).slice(0, 10);
   const byJenjang = aggregate(filtered, (r) => jenjangOf(r.pendidikan));
   const byPeng = aggregate(filtered, (r) => r.pengadaan);
+  const byKetat = aggregate(filtered, (r) => ketatLabel(keketatan(r)))
+    .sort((a, b) => ["Rendah", "Sedang", "Tinggi"].indexOf(a[0]) - ["Rendah", "Sedang", "Tinggi"].indexOf(b[0]));
   drawBars(el.chartInstansi, topInst);
   drawBars(el.chartJenjang, byJenjang);
   drawBars(el.chartPengadaan, byPeng);
+  drawBars(el.chartKetat, byKetat);
 }
 
 const CSV_COLS = [
@@ -421,6 +480,16 @@ async function openModal(idx) {
 
   renderLokasi(body, r.lokasi);
 
+  const score = keketatan(r);
+  body.appendChild(section("Estimasi Keketatan"));
+  const kbox = document.createElement("div");
+  kbox.className = "ketat-box " + ketatClass(score);
+  kbox.innerHTML =
+    '<div class="ketat-head"><span class="ketat ' + ketatClass(score) + '">' + ketatLabel(score) +
+    '</span><span class="ketat-big">' + score + '/100</span></div>' +
+    '<p class="ketat-note">Estimasi dari kuota, cakupan jurusan &amp; jenis formasi. Bukan jumlah pendaftar aktual (tidak dipublikasikan BKN).</p>';
+  body.appendChild(kbox);
+
   body.appendChild(section("Deskripsi Pekerjaan"));
   const desc = document.createElement("p");
   desc.className = "desc-text";
@@ -439,7 +508,7 @@ function resetFilters() {
   el.instansi.value = "";
   el.pendidikan.value = "";
   el.lokasi.value = "";
-  el.tlm.checked = false;
+  el.tlm.value = "";
 }
 
 function wire() {
@@ -459,15 +528,21 @@ function wire() {
       pppkOnly = key === "pppk";
       resetFilters();
       if (key === "cpns") el.pengadaan.value = "CPNS";
-      else if (key === "tlm") el.tlm.checked = true;
+      else if (key === "tlm3") el.tlm.value = "d3";
+      else if (key === "tlm4") el.tlm.value = "d4";
       applyFilter();
     });
   });
 
-  el.table.querySelector('th[data-sort="jumlah"]').addEventListener("click", (e) => {
-    sortDir = sortDir === 1 ? -1 : 1;
-    e.currentTarget.setAttribute("aria-sort", sortDir === 1 ? "ascending" : "descending");
-    applyFilter();
+  document.querySelectorAll('th[data-sort]').forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (sortKey !== key) { sortKey = key; sortDir = -1; }
+      else sortDir = sortDir === 1 ? -1 : 1;
+      document.querySelectorAll('th[data-sort]').forEach((o) => o.setAttribute("aria-sort", "none"));
+      th.setAttribute("aria-sort", sortDir === 1 ? "ascending" : "descending");
+      applyFilter();
+    });
   });
 
   el.tbody.addEventListener("click", (e) => {
